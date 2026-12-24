@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Esconde-Esconde</title>
+<meta name="claude:search" content="Jogo de esconde-esconde em 3D e terceira pessoa, em português. Você escolhe um de seis personagens, tira na sorte quem conta e quem se esconde, e joga em uma rua ou em um sítio brasileiro. Tem também o Chicote Queimado: esconder uma camisa, achar pelo quente e frio e correr para o pique. Visual de fim de tarde com formas simples. Também chamado de pique-esconde ou hide and seek.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="css/estilo.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+</head>
+<body data-fase="menu">
+<canvas id="tela" tabindex="-1" aria-label="Jogo de esconde-esconde em 3D"></canvas>
+<p id="carregando">Riscando o chão...</p>
+
+<div id="jogando" hidden>
+  <ul id="turma" aria-label="Turma"></ul>
+  <div id="tempo"><span id="relogio">3:00</span><button id="pausar" type="button" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 5v14"/></svg></button></div>
+  <div id="nomes" aria-hidden="true"></div><div id="pistas" aria-hidden="true"></div>
+  <div id="marcaPique" aria-hidden="true"><b>Pique</b><span></span></div>
+  <p id="fala" role="status"></p>
+  <div id="folego" aria-hidden="true"><i></i></div>
+  <b id="nomeBot" aria-hidden="true" hidden></b>
+  <div id="olho" aria-hidden="true" hidden><i></i><span>Estão te vendo</span></div>
+  <div id="calor" aria-hidden="true" hidden><i></i><span></span></div>
+  <button id="acao" type="button" hidden><span>Vasculhar</span><kbd>E</kbd></button>
+  <button id="agachar" type="button" aria-pressed="false">Agachar</button>
+  <button id="pular" type="button">Pular</button>
+  <button id="correr" type="button" aria-pressed="false">Correr</button>
+  <div id="alavanca" aria-hidden="true"><i></i></div>
+</div>
+
+<section id="inicio" aria-labelledby="tInicio">
+  <h1 id="tInicio">Bora brincar de quê?</h1>
+  <button id="jEsconde" type="button"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 14v92" stroke="#fff6e2" stroke-width="16"/><path d="M60 34v18M60 70v18" stroke="#d9432f" stroke-width="16"/><circle cx="66" cy="54" r="27" fill="#8a5a3c"/><path d="M40 47a27 27 0 0 1 53 0c-9-6-44-6-53 0z" fill="#2a1a14"/><circle cx="41" cy="31" r="10" fill="#2a1a14"/><circle cx="90" cy="31" r="10" fill="#2a1a14"/><path d="M38 116c0-44 56-44 56 0z" fill="#3f9fb5"/><path d="M42 98q-6-28 14-36M90 98q6-28-14-36" fill="none" stroke="#8a5a3c" stroke-width="11" stroke-linecap="round"/></svg><b>Esconde-Esconde</b><span>Conte no pique ou suma antes do fim da contagem.</span></button>
+  <button id="jChicote" type="button"><svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-14 60 60)"><path d="M36 22 8 44l14 20 14-9v53h48V55l14 9 14-20-28-22-12 0a12 12 0 0 1-24 0z" fill="#fff6e2"/><path d="M36 60h48v11H36zM36 82h48v11H36zM8 44l14 20 6-4-14-20zM112 44 98 64l-6-4 14-20z" fill="#2b1b3d"/></g><path d="M8 100q10-8 6-20M18 112q14-10 12-22" fill="none" stroke="#ffc93c" stroke-width="6" stroke-linecap="round"/></svg><b>Chicote Queimado</b><span>Ache a camisa escondida e saia dando camisada.</span></button>
+</section>
+
+<section id="menu" hidden aria-labelledby="titulo">
+  <h1 id="titulo">Esconde-<br>Esconde</h1>
+  <p id="resumo">Um conta, os outros somem. Quem bater o pique primeiro se dá bem.</p>
+  <div id="mapas" role="group" aria-label="Mapa"></div>
+  <div id="niveis" role="group" aria-label="Dificuldade"></div>
+  <p class="rot" id="rotPapel">Quem conta?</p>
+  <div id="papeis" role="group" aria-labelledby="rotPapel"></div>
+  <button id="jogar" class="forte" type="button">Escolher personagem</button>
+  <button id="voltarInicio" type="button">Outra brincadeira</button>
+  <details><summary>Como se joga</summary>
+    <ul class="soChicote">
+      <li><b>Se você esconde:</b> leve a camisa para longe do pique e deixe onde quiser: na moita, no guarda-roupa, no telhado, na copa da árvore. Cada segundo sem ninguém achar vale 1 ponto.</li>
+      <li><b>Se você procura:</b> siga o termômetro, de gelado a pelando. Vasculhe os esconderijos e olhe no chão e no alto.</li>
+      <li><b>Quem acha</b> bate com a camisa: cada camisada vale 20 pontos, até 3 em cada pessoa. Os outros só estão salvos no pique.</li>
+      <li>Quem não voltar a tempo dá 20 pontos para quem achou.</li>
+      <li>Quem achou esconde na rodada seguinte. Ganha quem tiver mais pontos depois de 5 rodadas.</li>
+      <li>Pule para subir em carro, muro e árvore. Dá para entrar nas casas e no galinheiro.</li>
+    </ul>
+    <ul class="soEsconde">
+      <li><b>Se você se esconde:</b> suma antes do fim da contagem. Agachado você faz menos barulho e some atrás de coisa baixa. Quando quem procura se afastar, corra e bata o pique.</li>
+      <li>Se te virem, ainda dá: chegue no pique antes.</li>
+      <li><b>Se você conta:</b> olhe para uma criança por um instante para avistar. Ela dispara para o pique, e você precisa chegar primeiro.</li>
+      <li>Pule contra carro, muro, caixote ou árvore para subir. Na árvore, pule de novo para entrar na copa, onde ninguém vê. Para chegar no telhado, suba antes em alguma coisa encostada na casa.</li>
+      <li>Dá para entrar nas casas e no galinheiro, abrir e fechar portas e pular janela. Tem gente no guarda-roupa e embaixo da cama.</li>
+      <li>De perto, tem gente que dá a volta no fusca para você não ver. Mude de lado.</li>
+      <li>Escute as risadas e o cachorro. Olhe para cima: tem gente em árvore, telhado e até em cima dos carros.</li>
+      <li>Se a última criança bater o pique, ela salva todo mundo.</li>
+    </ul>
+    <p class="pc"><b>Teclado:</b> WASD ou setas para andar, Shift para correr, espaço para pular, C para agachar, E para a ação (porta, vasculhar, entrar, dar camisada), mouse para olhar, Esc para pausar.</p>
+    <p class="cel"><b>Celular:</b> polegar esquerdo anda, direito olha.</p>
+    <p><b>Controle:</b> alavancas para andar e olhar, R2 para correr, A para pular, B para agachar, X para a ação.</p>
+  </details>
+</section>
+
+<section id="escolha" hidden aria-labelledby="nomeQuem">
+  <div class="ficha"><h2 id="nomeQuem" aria-live="polite"></h2><p id="domQuem"></p></div>
+  <div id="rostos" role="group" aria-label="Personagem"></div>
+  <div class="vai"><button id="voltarMenu" type="button">Voltar</button><button id="contar" class="forte" type="button">Vamos brincar</button></div>
+</section>
+
+<section id="sorteio" hidden><p id="verso" role="status"></p><button id="pulaSorteio" type="button">Pular sorteio</button></section>
+
+<section id="conta" hidden><b id="numero" role="timer">10</b><p id="contaTxt">Olhando para o céu, sem espiar. Escute para que lado eles correm.</p></section>
+
+<section id="pausa" class="cartaz" hidden aria-labelledby="tp"><h2 id="tp">Pausado</h2><button id="voltar" class="forte" type="button">Continuar</button><button id="reiniciar" type="button">Recomeçar</button><label for="sens">Velocidade da câmera<input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></label><button id="som" type="button">Desligar som</button><button id="sair" type="button">Trocar de mapa</button></section>
+
+<section id="fim" class="cartaz" hidden aria-labelledby="fimTitulo"><h2 id="fimTitulo"></h2><p id="fimTexto"></p><p class="nota"><b id="placar">0</b> <span id="placarTexto">de 5 no pique</span></p><div id="fimTurma"></div><p id="recorde"></p><button id="deNovo" class="forte" type="button">Outra rodada</button><button id="outroQuem" type="button">Trocar de personagem</button><button id="trocar" type="button">Trocar de mapa</button><button id="outroJogo" type="button">Outra brincadeira</button></section>
+
+<section id="rodada" class="cartaz" hidden aria-labelledby="rodTitulo"><h2 id="rodTitulo"></h2><p id="rodTexto"></p><ol id="rodLista"></ol><p id="rodQuem"></p><button id="rodProxima" class="forte" type="button">Próxima rodada</button><button id="rodSair" type="button">Outra brincadeira</button></section>
+<noscript><p>Ative o JavaScript do navegador para jogar.</p></noscript>
+<script type="module">
+import('./js/jogo.js').catch(e => { console.error(e); const c = document.getElementById('carregando'); if (c) c.textContent = 'O 3D não abriu neste aparelho. Atualize o navegador ou tente em outro.'; });
+</script>
+</body>
+</html>
