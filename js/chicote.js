@@ -9,10 +9,12 @@ const REGRAS = {
   rodadas: 5,        // rodadas por partida
   esconder: 30,      // segundos para esconder a camisa
   procurar: 100,     // segundos para achar
-  correr: 40,        // segundos para todo mundo voltar ao pique
+  correr: 90,        // segundos para todo mundo voltar ao pique
   porSegundo: 1,     // pontos de quem escondeu, a cada segundo sem ninguém achar
   camisada: 20,      // pontos por camisada
-  maximo: 3,         // camisadas que cada um leva por rodada, no máximo
+  cheias: 3,         // as primeiras camisadas em cada pessoa valem isso tudo aí de cima...
+  repetida: 2,       // ...e as seguintes valem menos, para não virar uma goleada
+  descanso: 1,       // segundos entre uma camisada e outra na mesma pessoa
   atrasado: 20,      // pontos de quem achou por cada um que não voltou a tempo
   longe: 9,          // distância mínima do pique para esconder a camisa
   salvo: 2.1         // tamanho do pique
@@ -21,7 +23,7 @@ const CALOR = [[.32, 'Gelado', '#4a8fd0'], [.52, 'Frio', '#7cc4e0'], [.7, 'Morno
 
 export function criaChicote(J) {
   const { $, som, fala, pista, lado, dist, giro, lerp, acaso, segue, salta, portas, eu } = J;
-  let gente = [], h = null, etapa = '', t = 0, rodada = 0, escondedor = 0, dono = null, golpeT = 0, tDica = 0, calorAntes = -1, fimT = 0, ultimo = null, seg = 0, resumo = [];
+  let gente = [], h = null, etapa = '', t = 0, rodada = 0, escondedor = 0, dono = null, golpeT = 0, tDica = 0, calorAntes = -1, fimT = 0, tRumo = 0, ultimo = null, seg = 0, resumo = [];
   const pts = [0, 0, 0, 0, 0, 0], cam = { x: 0, y: 0, z: 0, ponto: null, no: false }; /* a camisa */
   const pano = camisa(), P = () => J.mundo.pique, nome = c => c.humano ? 'Você' : c.d.nome, i = c => J.bonecos.indexOf(c.b);
   const viva = c => c !== dono && !c.salvo;
@@ -29,7 +31,7 @@ export function criaChicote(J) {
   function partida(quemEsconde) { pts.fill(0); rodada = 0; nova(quemEsconde); }
   function nova(quem) {
     rodada++; escondedor = quem; dono = null; golpeT = 0; fimT = 0; tDica = 2; calorAntes = -1; seg = 0; resumo = []; cam.no = false; cam.ponto = null; pano.removeFromParent();
-    J.prepara(); h = { d: J.voce.d, b: J.voce, humano: true }; gente = [h, ...J.turma]; for (const c of gente) Object.assign(c, { salvo: false, imune: 0, turbo: 0, salto: null, alvo: null, rota: [], est: 'procura', vistos: new Set(), t: acaso(.2, 1.2), chic: 0, levou: 0, ganhou: 0, y: 0, hop: 0, recalc: 0 });
+    J.prepara(); h = { d: J.voce.d, b: J.voce, humano: true }; gente = [h, ...J.turma]; for (const c of gente) Object.assign(c, { salvo: false, imune: 0, turbo: 0, salto: null, alvo: null, rota: [], est: 'procura', vistos: new Set(), t: acaso(.2, 1.2), chic: 0, levou: 0, ganhou: 0, y: 0, hop: 0, recalc: 0, desvio: 0, calma: acaso(2, 7), presa: null, alerta: false, ax: undefined, az: undefined });
     J.luz((rodada - 1) / REGRAS.rodadas * .85); const e = autor(); placar();
     if (e.humano) { etapa = 'esconder'; t = REGRAS.esconder + (J.dom('tempo') ? 10 : 0); Object.assign(eu, { x: P().x + 1.7, z: P().z + 2 }); J.mundo.empurra(eu); J.voce.pose = 'pe'; J.turma.forEach(c => { c.b.pose = 'ceu'; c.b.v = 0; }); J.vaiPara('chic'); fala('Esconda a camisa!', 'viu'); veste(h); }
     else J.conta(`Olhando para o céu. ${e.d.nome} está escondendo a camisa.`);
@@ -54,7 +56,7 @@ export function criaChicote(J) {
   /* quem está no alto pula para o chão antes de correr */
   function desce(o) { if (!(o.y > .4)) { o.salto = null; o.y = 0; return o; } const m = J.mundo, q = m.centro(m.perto(o.x, o.z, m.campoPique)); o.salto = { de: { x: o.x, y: o.y, z: o.z }, para: { x: q.x, y: 0, z: q.z }, t: 0, dur: .5 + o.y * .08, sobe: false }; return o.salto.para; }
   function plaft(a, v) {
-    if (v.imune > 0 || !viva(v) || v.levou >= REGRAS.maximo) return false; v.levou++; v.imune = 2; v.turbo = 1.1; v.hop = .4; a.chic++; a.ganhou += REGRAS.camisada; pts[i(a)] += REGRAS.camisada; som.plaft(lado(v).pan); pista('PLAFT!', v); if (v.humano) { eu.turbo = 1.1; eu.folego = Math.max(eu.folego, .5); eu.cansado = false; J.treme(.3); fala('Ai! Corre!', 'ruim'); } else if (a.humano) { J.treme(.12); fala(`+${REGRAS.camisada}`, 'bom'); } placar(); return true;
+    if (v.imune > 0 || !viva(v) ) return false; const vale = v.levou < REGRAS.cheias ? REGRAS.camisada : REGRAS.repetida; v.levou++; v.imune = REGRAS.descanso; v.turbo = .8; v.hop = .4; a.chic++; a.ganhou += vale; pts[i(a)] += vale; som.plaft(lado(v).pan); pista('PLAFT!', v); if (v.humano) { eu.turbo = .8; eu.folego = Math.max(eu.folego, .5); eu.cansado = false; J.treme(.3); fala('Ai! Corre!', 'ruim'); } else if (a.humano) { J.treme(.12); fala(`+${vale}`, 'bom'); } placar(); return true;
   }
   function golpe() { /* a camisada de quem está jogando */
     if (etapa !== 'bater' || dono !== h || golpeT > 0) return; golpeT = .5; h.b.golpe = .32; som.vento(); const al = 2 + J.dom('braco') * .7; for (const v of gente) if (viva(v) && dist(v, eu) < al && Math.abs((v.y || 0) - eu.y) < 1.3) { const a = Math.atan2(v.x - eu.x, v.z - eu.z); if (Math.min(Math.abs(giro(eu.r, a)), Math.abs(giro(J.olhar.r, a))) < 1.1 || dist(v, eu) < .8) plaft(h, v); }
@@ -76,14 +78,34 @@ export function criaChicote(J) {
       let b = null, bv = -1; for (const e of op) { const v = Math.exp(-Math.hypot(e.ax - c.x, e.az - c.z) / 9) * Math.random() ** .5; if (v > bv) { bv = v; b = e; } } c.vistos.add(b); c.alvo = { p: b, tipo: b.tipo, alt: b.alt, x: b.x, z: b.z, cx: b.cx, cz: b.cz, sobe: b.tipo === 'alto' && !b.folha }; vai(c, b.ax, b.az); }
     c.b.pose = 'pe'; if (segue(c, c.pegar ? n.vel : n.passo * .85, dt)) { c.b.v = 0; if (!c.pegar) c.t = acaso(1, 1.9); }
   }
-  function passeia(c, dt) { portas(c, false); if ((c.t -= dt) > 0) { c.b.v = 0; return; } if (!c.rota.length) { const op = J.mundo.pontos.filter(e => e.d > 8 && e.tipo !== 'dentro'), e = op[Math.random() * op.length | 0]; vai(c, e.ax, e.az); } c.b.pose = 'pe'; if (segue(c, 2.6, dt)) { c.b.v = 0; c.t = acaso(1, 3); } }
-  function foge(c, dt) { portas(c, false); if ((c.t -= dt) > 0) return; if (c.salto) { salta(c, dt); return; } c.b.pose = 'pe'; const fim = segue(c, J.nivel.vel * .92 * (c.turbo > 0 ? 1.35 : 1), dt); if (fim || dist(c, P()) < REGRAS.salvo - .4) { c.b.v = 0; salvo(c); J.vaga(c); c.b.pose = 'festa'; } }
+  /* quem escondeu fica de olho: se alguém chega perto da camisa, já vai se ajeitando para o lado do pique */
+  function passeia(c, dt) {
+    portas(c, false); const perigo = gente.some(o => o !== c && dist(o, cam) < 5); if (perigo && !c.alerta && dist(c, P()) > 10) { c.alerta = true; c.t = 0; const e = J.mundo.pontos.filter(e => e.d > 7 && e.d < 11 && e.tipo === 'atras').sort((a, b) => dist(a, c) - dist(b, c))[0]; if (e) vai(c, e.ax, e.az); }
+    if ((c.t -= dt) > 0) { c.b.v = 0; return; } if (!c.rota.length) { const op = J.mundo.pontos.filter(e => e.d > 8 && e.tipo !== 'dentro'), e = op[Math.random() * op.length | 0]; vai(c, e.ax, e.az); } c.b.pose = 'pe'; if (segue(c, c.alerta ? 4 : 2.6, dt)) { c.b.v = 0; c.t = c.alerta ? 3 : acaso(1, 3); c.alerta = false; } }
+  /* correr para o pique, mas sem dar de cara com a camisa */
+  function foge(c, dt) {
+    portas(c, false); if (c.salto) { salta(c, dt); return; } if ((c.t -= dt) > 0) return; const d = dist(c, dono), p = dist(c, P()), v = (J.nivel.vel * .92) * (c.turbo > 0 ? 1.35 : 1);
+    /* tem gente guardando o pique: espera abaixado uma brecha */
+    if (dist(dono, P()) < 4 && p > 6.5 && p < 13 && d > 5 && c.calma > 0) { c.calma -= dt; c.b.v = 0; c.b.pose = 'agacha'; c.r += giro(c.r, Math.atan2(dono.x - c.x, dono.z - c.z)) * Math.min(1, dt * 8); return; }
+    c.b.pose = 'pe';
+    /* a camisa está no caminho: desvia para o lado mais livre */
+    if ((c.desvio -= dt) <= 0 && d < 3.6 && p > 3 && c.imune <= 0 && c.rota.length) { const a = Math.atan2(c.rota[0].x - c.x, c.rota[0].z - c.z), b = Math.atan2(dono.x - c.x, dono.z - c.z); if (Math.abs(giro(a, b)) < .8) { let m = null, mv = 0; for (const g of [1.2, -1.2, 1.9, -1.9]) { const q = { x: c.x + Math.sin(b + g) * 3, z: c.z + Math.cos(b + g) * 3 }; if (Math.abs(q.x) < J.mundo.W / 2 - 1 && Math.abs(q.z) < J.mundo.D / 2 - 1 && J.mundo.reta(c, q)) { const n = dist(q, dono) - dist(q, P()) * .25 + 20; if (n > mv) { mv = n; m = q; } } } if (m) c.rota = [m, ...J.mundo.caminho(m, J.mundo.campoPique)]; c.desvio = 1.3; } }
+    const fim = segue(c, v, dt); if (dist(c, P()) < REGRAS.salvo - .4) { c.b.v = 0; salvo(c); J.vaga(c); c.b.pose = 'festa'; } else if (fim) c.rota = J.mundo.caminho(c, J.mundo.campoPique);
+  }
   function salvo(c) { c.salvo = true; if (c.humano) { fala('Você está salvo!', 'bom'); som.bate(); } else { const l = lado(c); som.nota(620, 930, .14, l.vol * .16, 'triangle', l.pan); } placar(); }
+  /* quem está com a camisa não desiste: escolhe alguém, corta caminho, sobe atrás e bate até a pessoa chegar no pique */
   function persegue(c, dt) {
-    portas(c, false); golpeT -= dt; if (c.salto) { salta(c, dt); return; } if (golpeT > .5) return; c.b.pose = 'pe';
-    const v = gente.filter(o => viva(o) && o.imune <= .4 && o.levou < REGRAS.maximo && (o.y || 0) < 1.4).sort((a, b) => dist(a, c) - dist(b, c))[0]; if (!v) { c.b.v = 0; return; }
-    if (golpeT <= 0 && dist(v, c) < 1.45 && Math.abs(v.y || 0) < 1.3) { golpeT = .7; c.b.golpe = .32; som.vento(); if (Math.random() < .7 + J.nivel.faro * .5) plaft(c, v); return; }
-    if ((c.recalc -= dt) <= 0) { c.recalc = .45; if (J.mundo.reta(c, v)) c.rota = [{ x: v.x, z: v.z }]; else vai(c, v.x, v.z); } if (dist(v, c) > .9) segue(c, J.nivel.bot * 1.08, dt); else c.b.v = 0;
+    portas(c, false); golpeT -= dt; if (c.salto) { salta(c, dt); return; } if (golpeT > .5) return; c.b.pose = 'pe'; const m = J.mundo;
+    const custo = o => dist(o, c) + Math.abs((o.y || 0) - (c.y || 0)) * 2 + (o === c.presa ? -2 : 0) - Math.min(4, dist(o, P()) * .15), v = gente.filter(viva).sort((a, b) => custo(a) - custo(b))[0]; if (!v) { c.b.v = 0; return; }
+    if (v !== c.presa) { c.presa = v; c.recalc = 0; } const d = dist(v, c), dy = (v.y || 0) - (c.y || 0), firme = !v.salto && (!v.humano || (eu.chao && !eu.sobe));
+    if (d < 1.7 && Math.abs(dy) < 1.3) { c.r += giro(c.r, Math.atan2(v.x - c.x, v.z - c.z)) * Math.min(1, dt * 14); if (golpeT <= 0 && v.imune <= 0) { golpeT = .55; c.b.golpe = .32; som.vento(); if (Math.random() < .8 + J.nivel.faro * .3) plaft(c, v); return; } }
+    /* a pessoa subiu em alguma coisa (ou desceu): vai atrás */
+    if (Math.abs(dy) >= 1.1 && firme) { if (dy < 0) { desce(c); c.rota = []; c.recalc = 0; return; } if (d < 3.4 || (!c.rota.length && d < 5)) { const a = Math.atan2(c.x - v.x, c.z - v.z), q = { x: v.x + Math.sin(a) * .55, z: v.z + Math.cos(a) * .55 }, y = m.piso(q.x, q.z, v.y); c.salto = { de: { x: c.x, y: c.y || 0, z: c.z }, para: Math.abs(y - v.y) < .6 ? { ...q, y } : { x: v.x, y: v.y, z: v.z }, t: 0, dur: .45 + dy * .24, sobe: true }; return; } }
+    if ((c.y || 0) > .4) { if (d > 1.1) { const q = { x: c.x + (v.x - c.x) / d * J.nivel.bot * dt, z: c.z + (v.z - c.z) / d * J.nivel.bot * dt }, y = m.piso(q.x, q.z, c.y); if (Math.abs(y - c.y) < .5) { c.r += giro(c.r, Math.atan2(v.x - c.x, v.z - c.z)) * Math.min(1, dt * 12); Object.assign(c, q, { y }); c.b.v = J.nivel.bot; } else { desce(c); c.recalc = 0; } } else c.b.v = 0; return; }
+    if (d <= 1) { c.b.v = 0; return; }
+    /* mira um pouco à frente de quem corre */
+    if ((c.recalc -= dt) <= 0) { c.recalc = d < 4 ? .15 : .4; const k = Math.min(.6, d / 9), q = { x: v.x + ((v.x - (v.ax ?? v.x)) / .1) * k, z: v.z + ((v.z - (v.az ?? v.z)) / .1) * k }; if (m.reta(c, q)) c.rota = [q]; else if (m.reta(c, v)) c.rota = [{ x: v.x, z: v.z }]; else vai(c, v.x, v.z); }
+    const px = c.x, pz = c.z; if (c.rota.length) segue(c, J.nivel.bot * 1.08, dt); if (Math.hypot(c.x - px, c.z - pz) < .004) { /* sem caminho pela malha: chega encostando */ c.x += (v.x - c.x) / d * 3.5 * dt; c.z += (v.z - c.z) / d * 3.5 * dt; m.empurra(c); c.b.v = 3.5; }
   }
 
   /* ================= A CADA INSTANTE ================= */
@@ -97,6 +119,7 @@ export function criaChicote(J) {
       if (t <= 0 && etapa === 'procurar') { resumo.push([e, 'ninguém achou', e.ganhou]); ultimo = null; fala('Ninguém achou a camisa!', e.humano ? 'bom' : 'ruim'); som.salvou(); acaba(); } return;
     }
     if (etapa === 'bater') {
+      if ((tRumo -= dt) <= 0) { tRumo = .1; for (const c of gente) { c.ax = c.bx ?? c.x; c.az = c.bz ?? c.z; c.bx = c.x; c.bz = c.z; } }
       for (const c of J.turma) { if (c === dono) persegue(c, dt); else if (viva(c)) foge(c, dt); }
       if (viva(h) && eu.y < 1.3 && dist(eu, P()) < REGRAS.salvo) salvo(h);
       if (t <= 0) { const l = gente.filter(viva); if (l.length) { dono.ganhou += l.length * REGRAS.atrasado; pts[i(dono)] += l.length * REGRAS.atrasado; fala(`${l.map(nome).join(' e ')} não ${l.length > 1 ? 'voltaram' : 'voltou'} a tempo!`, dono.humano ? 'bom' : 'ruim'); } acaba(); } else if (!gente.some(viva)) { fala('Todo mundo no pique!', 'viu'); acaba(); }
