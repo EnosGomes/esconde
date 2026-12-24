@@ -84,3 +84,6 @@ label{display:grid;gap:4px;font-size:16px}input[type=range]{width:100%;height:44
 
 /* leva de volta ao portal Tito Games */
 #inicio #maisJogos{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));display:block;width:auto;height:auto;min-height:48px;padding:8px 20px;border-radius:14px;background:var(--noite);color:var(--giz);font:900 22px/1 var(--t);text-align:center;box-shadow:none}
+/* versão do jogo, contada pelo GitHub */
+#inicio versao-tito{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 56px);left:max(14px,env(safe-area-inset-left));padding:4px 10px;border-radius:9px;background:var(--giz);color:var(--noite);font:900 16px/1.2 var(--t)}
+#inicio versao-tito:empty{display:none}
